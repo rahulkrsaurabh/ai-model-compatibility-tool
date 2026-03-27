@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Model Advisor MAX</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #0f172a;
+  color: white;
+  padding: 20px;
+}
+.container {
+  max-width: 700px;
+  margin: auto;
+}
+select, button {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  background: #1e293b;
+  color: white;
+  border: none;
+  border-radius: 10px;
+}
+.card {
+  background: #1e293b;
+  padding: 15px;
+  margin-top: 12px;
+  border-radius: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h1>🚀 AI Model Advisor MAX</h1>
+
+  <!-- RAM -->
+  <select id="ram">
+    <option value="2">2 GB RAM</option>
+    <option value="4">4 GB RAM</option>
+    <option value="8">8 GB RAM</option>
+    <option value="16">16 GB RAM</option>
+    <option value="32">32 GB RAM</option>
+    <option value="64">64 GB RAM</option>
+    <option value="128">128 GB RAM</option>
+  </select>
+
+  <!-- GPU -->
+  <select id="gpu">
+    <option value="">Select GPU</option>
+  </select>
+
+  <!-- Tokens -->
+  <select id="tokens"></select>
+
+  <button onclick="analyze()">Analyze</button>
+
+  <div id="results"></div>
+</div>
+
+<script>
+
+// 🧠 FULL MODEL DATABASE
+const models = [
+  { name:'TinyLlama 1B', ram:2, vram:2 },
+  { name:'Gemma 2B', ram:4, vram:2 },
+  { name:'Phi-2', ram:4, vram:2 },
+  { name:'StableLM 3B', ram:4, vram:3 },
+  { name:'Gemma 7B', ram:8, vram:6 },
+  { name:'Mistral 7B', ram:8, vram:6 },
+  { name:'LLaMA 2 7B', ram:8, vram:6 },
+  { name:'OpenChat 7B', ram:8, vram:6 },
+  { name:'Zephyr 7B', ram:8, vram:6 },
+  { name:'Code LLaMA 7B', ram:8, vram:6 },
+  { name:'DeepSeek Coder 6.7B', ram:8, vram:6 },
+  { name:'LLaMA 3 8B', ram:16, vram:8 },
+  { name:'Code LLaMA 13B', ram:16, vram:10 },
+  { name:'Nous Hermes 13B', ram:16, vram:10 },
+  { name:'MythoMax 13B', ram:16, vram:10 },
+  { name:'DeepSeek Coder 33B', ram:32, vram:24 },
+  { name:'Mixtral 8x7B', ram:32, vram:16 },
+  { name:'Mixtral 8x22B', ram:64, vram:40 },
+  { name:'Falcon 40B', ram:64, vram:40 },
+  { name:'LLaMA 3 70B', ram:64, vram:40 },
+  { name:'Falcon 180B', ram:128, vram:80 }
+];
+
+// 🎮 FULL GPU LIST
+const gpuList = [
+  { name:'GTX 1050', vram:2, score:2 },
+  { name:'GTX 1050 Ti', vram:4, score:3 },
+  { name:'GTX 1060', vram:6, score:4 },
+  { name:'GTX 1070', vram:8, score:5 },
+  { name:'GTX 1080', vram:8, score:6 },
+
+  { name:'RTX 2060', vram:6, score:5 },
+  { name:'RTX 2070', vram:8, score:6 },
+  { name:'RTX 2080', vram:8, score:7 },
+
+  { name:'RTX 3050', vram:8, score:6 },
+  { name:'RTX 3060', vram:12, score:7 },
+  { name:'RTX 3070', vram:8, score:8 },
+  { name:'RTX 3080', vram:10, score:9 },
+  { name:'RTX 3090', vram:24, score:10 },
+
+  { name:'RTX 4060', vram:8, score:8 },
+  { name:'RTX 4070', vram:12, score:9 },
+  { name:'RTX 4080', vram:16, score:10 },
+  { name:'RTX 4090', vram:24, score:10 },
+
+  { name:'RX 570', vram:4, score:3 },
+  { name:'RX 580', vram:8, score:4 },
+  { name:'RX 5600 XT', vram:6, score:5 },
+  { name:'RX 5700 XT', vram:8, score:6 },
+  { name:'RX 6600', vram:8, score:7 },
+  { name:'RX 6700 XT', vram:12, score:8 },
+  { name:'RX 6800 XT', vram:16, score:9 },
+  { name:'RX 7900 XTX', vram:24, score:10 },
+
+  { name:'Apple M1', vram:8, score:5 },
+  { name:'Apple M2', vram:8, score:6 },
+  { name:'Apple M2 Max', vram:32, score:10 },
+
+  { name:'Intel Arc A380', vram:6, score:5 },
+  { name:'Intel Arc A750', vram:8, score:7 },
+  { name:'Intel Arc A770', vram:16, score:8 }
+];
+
+// ⚡ TOKEN OPTIONS UP TO 100
+const tokenOptions = [];
+for (let i = 1; i <= 100; i += 1) tokenOptions.push(i);
+
+// Populate GPU
+gpuList.forEach(g => {
+  let opt = document.createElement("option");
+  opt.value = g.name;
+  opt.textContent = g.name;
+  document.getElementById("gpu").appendChild(opt);
+});
+
+// Populate Tokens
+tokenOptions.forEach(t => {
+  let opt = document.createElement("option");
+  opt.value = t;
+  opt.textContent = `Min ${t} tokens/sec`;
+  document.getElementById("tokens").appendChild(opt);
+});
+
+// 🚀 ANALYZE
+function analyze() {
+  const ram = parseInt(document.getElementById("ram").value);
+  const gpuName = document.getElementById("gpu").value;
+  const minTokens = parseInt(document.getElementById("tokens").value);
+
+  const gpu = gpuList.find(g => g.name === gpuName);
+  if (!gpu) return alert("Select GPU");
+
+  const resultsDiv = document.getElementById("results");
+  resultsDiv.innerHTML = "";
+
+  const results = models.map(m => {
+    const supported = ram >= m.ram && gpu.vram >= m.vram;
+    const speed = Math.max(1, Math.round((gpu.score * 2) * (gpu.vram / m.vram)));
+
+    let status = "❌ Not Supported";
+    if (supported && ram >= m.ram * 1.5) status = "🔥 Recommended";
+    else if (supported) status = "✅ Supported";
+
+    return { ...m, speed, status };
+  })
+  .filter(m => m.speed >= minTokens)
+  .sort((a,b) => b.speed - a.speed);
+
+  results.forEach((m,i) => {
+    let div = document.createElement("div");
+    div.className = "card";
+    div.innerHTML = `
+      <h3>${m.name} ${i===0 ? "🏆" : ""}</h3>
+      <p>⚡ ${m.speed} tokens/sec</p>
+      <p>${m.status}</p>
+    `;
+    resultsDiv.appendChild(div);
+  });
+}
+
+</script>
+
+</body>
+</html>
